@@ -184,9 +184,10 @@ auto entity = registry.create();
 registry.destroy(entity);
 ```
 
-There exists also an overload of the `create` and `destroy` member functions
-that accepts two iterators, that is a range to assign or to destroy. It can be
-used to create or destroy multiple entities at once:
+The `create` member function has also an overload that accepts two iterators and
+can be used to generate multiple entities at once efficiently. Similarly, the
+`destroy` member function works also with a range of entities and destroys them
+all:
 
 ```cpp
 // destroys all the entities in a range
@@ -234,6 +235,9 @@ auto &velocity = registry.assign<velocity>(entity);
 vel.dx = 0.;
 vel.dy = 0.;
 ```
+
+This function is overloaded and can receive also a couple of iterators to be
+used to assign the same component to multiple entities at once.
 
 If an entity already has the given component, the `replace` member function
 template can be used to replace it:
@@ -684,13 +688,13 @@ nothing more than a container and different optimizations and strategies can be
 applied to different containers.
 
 Once there are multiple registries available, however, one or more methods are
-needed to transfer information from one container to another and this results in
-the `stomp` member function and a couple of overloads of the `create` member
+needed to transfer information from one container to another. This results in
+the `stomp` member functions and a couple of overloads of the `create` member
 function for the `registry` class .<br/>
-The `stomp` function allows to take one entity from a registry and use it to
-_stomp_ one or more entities in another registry (or even the same, actually
-making local copies). On the other hand, the overloads of the `create` member
-function can be used to spawn new entities from a prototype.
+These functions allow to take one entity from a registry and use it to _stomp_
+one or more entities in another registry (or even the same, actually making
+local copies). On the other hand, the overloads of the `create` member function
+can be used to spawn new entities from a prototype.
 
 These features open definitely the doors to a lot of interesting features like
 migrating entities between registries, prototypes, shadow registry, prefabs,
