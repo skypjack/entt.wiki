@@ -2,6 +2,9 @@
 
 Welcome to the `EnTT` wiki. This is the place where you can find all the information about the library.  
 
+Please note that this is the documentation relating to the code available on `master` and **not** that generated for the last stable tag.<br/>
+As for the latest stable release, refer to the [online](https://skypjack.github.io/entt/) documentation. For all the other tags, it's possible to generate the documentation starting directly from the code present in `EnTT`, through the use of `doxygen`, as explained in the README file.
+
 # Support
 
 ## Patreon
