@@ -205,8 +205,8 @@ vel.dx = 0.;
 vel.dy = 0.;
 ```
 
-This function is overloaded and can receive also a couple of iterators to be
-used to assign the same component to multiple entities at once.
+This function is overloaded and accepts also a couple of iterators to be used to
+assign the same component to multiple entities at once.
 
 If an entity already has the given component, the `replace` member function
 template can be used to replace it:
@@ -238,9 +238,9 @@ This is a slightly faster alternative for the following snippet:
 
 ```cpp
 if(registry.has<comp>(entity)) {
-    registry.replace<comp>(entity, arg1, argN);
+    registry.replace<velocity>(entity, 0., 0.);
 } else {
-    registry.assign<comp>(entity, arg1, argN);
+    registry.assign<velocity>(entity, 0., 0.);
 }
 ```
 
@@ -258,28 +258,26 @@ If the goal is to delete a single component from an entity that owns it, the
 registry.remove<position>(entity);
 ```
 
-When in doubt whether the entity owns the component or not, use the `reset`
+When in doubt whether the entity owns the component, use the `remove_if_exists`
 member function instead. It behaves similarly to `remove` but it discards the
 component if and only if it exists, otherwise it returns safely to the caller:
 
 ```cpp
-registry.reset<position>(entity);
+registry.remove_if_exists<position>(entity);
 ```
 
-There exist also two other _versions_ of the `reset` member function:
+The `clear` member function works similarly and can be used to either:
 
-* If no entity is passed to it, `reset` will remove the given component from
-  each entity that has it:
+* Remove all instances of the given components from the entities that own them:
 
   ```cpp
-  registry.reset<position>();
+  registry.clear<position>();
   ```
 
-* If neither the entity nor the component are specified, all the entities still
-  in use and their components are destroyed:
+* Or destroy all entities in a registry at once:
 
   ```cpp
-  registry.reset();
+  registry.clear();
   ```
 
 Finally, references to components can be retrieved simply as:
@@ -331,27 +329,25 @@ To be notified when components are destroyed, use the `on_destroy` member
 function instead. Finally, the `on_replace` member function will return a sink
 to which to connect listeners to observe changes.
 
-The function type of a listener for the construction signal should be equivalent
-to the following:
-
-```cpp
-void(entt::entity, entt::registry &, Component &);
-```
-
-Where `Component` is intuitively the type of component of interest. The listener
-is provided with the registry that triggered the notification, the entity
-affected by the change and the newly created instance.<br/>
-The sink returned by the `on_replace` member function accepts listeners the
-signature of which is the same of that of the construction signal. The one of
-the destruction signal is also similar, except for the `Component` parameter:
+The function type of a listener for the construction and destruction signals
+should be equivalent to the following:
 
 ```cpp
 void(entt::entity, entt::registry &);
 ```
 
-This is mainly due to performance reasons. While the component is made available
-after the construction, it is not when destroyed. Because of that, there are no
-reasons to get it from the underlying storage unless the user requires so.
+In both cases, listeners are provided with the registry that triggered the
+notification and the entity affected by the change.<br/>
+The function type of a listener that observes changes to components is slightly
+different instead:
+
+```cpp
+void(entt::entity, entt::registry &, Component &);
+```
+
+In this case, `Component` is intuitively the type of component of interest. The
+extra argument is required because the registry cannot store and therefore
+return both the instances of the given type for an entity.
 
 Note also that:
 
@@ -369,6 +365,9 @@ There are also some limitations on what a listener can and cannot do:
 
 * Connecting and disconnecting other functions from within the body of a
   listener should be avoided. It can lead to undefined behavior in some cases.
+
+* Removing the component from within the body of a listener that observes the
+  construction or replacement of instances of a given type isn't allowed.
 
 * Assigning and removing components from within the body of a listener that
   observes the destruction of instances of a given type should be avoided. It
@@ -614,11 +613,9 @@ Similarly, the code shown below removes `a_type` from an entity whenever
 `my_type` is assigned to it:
 
 ```cpp
-registry.on_construct<my_type>().connect<entt::overload<void(entt::entity)>(&entt::registry::reset<a_type>)>(registry);
+registry.on_construct<my_type>().connect<&entt::registry::remove<a_type>>(registry);
 ```
 
-In this case, to prevent the _wrong_ overload for `reset` being selected,
-`entt::overload` is used to help the compiler make the right choice.<br/>
 A dependency can also be easily broken as follows:
 
 ```cpp
@@ -667,8 +664,8 @@ It is often convenient to assign context variables to a registry, so as to make
 it the only _source of truth_ of an application.<br/>
 This is possible by means of a member function named `set` to use to create a
 context variable from a given type. Either `ctx` or `try_ctx` can be used to
-retrieve the newly created instance, while `unset` is meant to literally reset
-the variable if needed.
+retrieve the newly created instance, while `unset` is meant to clear the
+variable if needed.
 
 Example of use:
 
