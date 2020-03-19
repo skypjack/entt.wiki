@@ -19,6 +19,7 @@
   * [Helpers](#helpers)
     * [Null entity](#null-entity)
     * [Dependencies](#dependencies)
+    * [Invoke](#invoke)
     * [Actor](#actor)
     * [Context variables](#context-variables)
   * [Meet the runtime](#meet-the-runtime)
@@ -192,62 +193,67 @@ auto curr = registry.current(entity);
 Components can be assigned to or removed from entities at any time. As for the
 entities, the registry offers a set of functions to use to work with components.
 
-The `assign` member function template creates, initializes and assigns to an
+The `emplace` member function template creates, initializes and assigns to an
 entity the given component. It accepts a variable number of arguments to use to
 construct the component itself if present:
 
 ```cpp
-registry.assign<position>(entity, 0., 0.);
+registry.emplace<position>(entity, 0., 0.);
 
 // ...
 
-auto &velocity = registry.assign<velocity>(entity);
+auto &velocity = registry.emplace<velocity>(entity);
 vel.dx = 0.;
 vel.dy = 0.;
 ```
 
-This function is overloaded and accepts also a couple of iterators in order to:
+Similarly, `insert` does it for multiple entities and accepts a range rather
+than a single entity in order to:
 
-* Assign the same component to multiple entities at once when a type is
-  specified as a template parameter or an instance is passed as an argument.
+* Assign the same component to all entities at once when a type is specified as
+  a template parameter or an instance is passed as an argument:
 
   ```cpp
   // default initialized type assigned by copy to all entities
-  registry.assign<position>(first, last);
+  registry.insert<position>(first, last);
 
   // user-defined instance assigned by copy to all entities
-  registry.assign(from, to, position{0., 0.});
+  registry.insert(from, to, position{0., 0.});
   ```
 
-* Assign a range of components to multiple entities when a range is provided
-  (the length of the range of components must be the same of that of entities):
+* Assign a range of components to the entities when a range is provided (the
+  length of the range of components must be the same of that of entities):
 
   ```cpp
   // first and last specify the range of entities, instances points to the first element of the range of components
-  registry.assign<position>(first, last, instances);
+  registry.insert<position>(first, last, instances);
   ```
 
-If an entity already has the given component, the `replace` member function
-template can be used to edit it in-place:
+If an entity already has the given component, the `replace` and `patch` member
+function templates can be used to update it:
 
 ```cpp
-registry.replace<position>(entity, [](auto &pos) { pos.x = pos.y = 0.; });
+// replaces the component in-place
+registry.patch<position>(entity, [](auto &pos) { pos.x = pos.y = 0.; });
+
+// constructs a new instance from a list of arguments and replaces the component
+registry.replace<position>(entity, 0., 0.);
 ```
 
 When it's unknown whether an entity already owns an instance of a component,
-`assign_or_replace` is the function to use instead:
+`emplace_or_replace` is the function to use instead:
 
 ```cpp
-registry.assign_or_replace<position>(entity, 0., 0.);
+registry.emplace_or_replace<position>(entity, 0., 0.);
 ```
 
 This is a slightly faster alternative for the following snippet:
 
 ```cpp
 if(registry.has<comp>(entity)) {
-    registry.replace<velocity>(entity, [](auto &vel) { vel.dx = vel.dy = 0.; });
+    registry.replace<velocity>(entity, 0., 0.);
 } else {
-    registry.assign<velocity>(entity, 0., 0.);
+    registry.emplace<velocity>(entity, 0., 0.);
 }
 ```
 
@@ -337,7 +343,7 @@ registry.on_construct<position>().disconnect<&my_class::member>(instance);
 ```
 
 To be notified when components are destroyed, use the `on_destroy` member
-function instead. Finally, the `on_replace` member function will return a sink
+function instead. Finally, the `on_update` member function will return a sink
 to which to connect listeners to observe changes.
 
 The function type of a listener should be equivalent to the following:
@@ -586,7 +592,7 @@ For example, the following adds (or replaces) the component `a_type` whenever
 `my_type` is assigned to an entity:
 
 ```cpp
-registry.on_construct<my_type>().connect<&entt::registry::assign_or_replace<a_type>>();
+registry.on_construct<my_type>().connect<&entt::registry::emplace_or_replace<a_type>>();
 ```
 
 Similarly, the code shown below removes `a_type` from an entity whenever
@@ -599,12 +605,26 @@ registry.on_construct<my_type>().connect<&entt::registry::remove<a_type>>();
 A dependency can also be easily broken as follows:
 
 ```cpp
-registry.on_construct<my_type>().disconnect<&entt::registry::assign_or_replace<a_type>>();
+registry.on_construct<my_type>().disconnect<&entt::registry::emplace_or_replace<a_type>>();
 ```
 
 There are many other types of dependencies. In general, most of the functions
 that accept an entity as the first argument are good candidates for this
 purpose.
+
+### Invoke
+
+Sometimes it's useful to be able to directly invoke a member function of a
+component as a callback. It's already possible in practice but requires users to
+_extend_ their classes and this may not always be possible.<br/>
+The `invoke` helper allows to _propagate_ the signal in these cases:
+
+```cpp
+registry.on_construct<clazz>().connect<entt::invoke<&clazz::func>>();
+```
+
+All it does is pick up the _right_ component for the received entity and invoke
+the requested method, passing on the arguments if necessary.
 
 ### Actor
 
@@ -694,7 +714,7 @@ make difficult to define different _cloning policies_ for different types when
 required.<br/>
 This is why function definitions for cloning have been moved to the user space.
 The `visit` member function of the `registry` class can help filling the gap,
-along with the range-`assign` functionality.
+along with the `insert` functionality.
 
 A general purpose cloning function could be defined as:
 
@@ -702,9 +722,9 @@ A general purpose cloning function could be defined as:
 template<typename Type>
 void clone(const entt::registry &from, entt::registry &to) {
     if constexpr(ENTT_ENABLE_ETO(Type)) {
-        to.assign<Type>(from.data<Type>(), from.data<Type>() + from.size<Type>());
+        to.insert<Type>(from.data<Type>(), from.data<Type>() + from.size<Type>());
     } else {
-        to.assign<Type>(from.data<Type>(), from.data<Type>() + from.size<Type>(), from.raw<Type>());
+        to.insert<Type>(from.data<Type>(), from.data<Type>() + from.size<Type>(), from.raw<Type>());
     }
 }
 ```
@@ -769,7 +789,7 @@ the type identifiers and their opaque functions for stamping. As an example:
 ```
 template<typename Type>
 void stamp(const entt::registry &from, const entt::entity src, entt::registry &to, const entt::entity dst) {
-    to.assign_or_replace<Type>(dst, from.get<Type>(src));
+    to.emplace_or_replace<Type>(dst, from.get<Type>(src));
 }
 ```
 
@@ -1166,8 +1186,8 @@ The `each` member function is highly optimized. Unless users want to iterate
 only entities or get only some of the components, this should be the preferred
 approach. Note that the entity can also be excluded from the parameter list if
 not required, but this won't improve performance for multi component views.<br/>
-There exists an alternative version of `each` named `less` that works exactly as
-its counterpart but for the fact that it doesn't return empty components.
+Since they aren't explicitly instantiated, empty components aren't returned in
+any case.
 
 As a side note, in the case of single component views, `get` accepts but doesn't
 strictly require a template parameter, since the type is implicitly defined:
@@ -1585,7 +1605,7 @@ Consider the following example:
 
 ```cpp
 registry.view<position>([&](const auto entity, auto &pos) {
-    registry.assign<position>(registry.create(), 0., 0.);
+    registry.emplace<position>(registry.create(), 0., 0.);
     pos.x = 0.; // warning: dangling pointer
 });
 ```
@@ -1659,12 +1679,12 @@ performance and memory usage. However, this also has consequences that are worth
 mentioning.
 
 When an empty type is detected, it's not instantiated in any case. Therefore,
-only the entities to which it's assigned are made available. All the iterators
-as well as the `get` member functions of the registry, the views and the groups
-will return temporary objects. Similarly, some functions such as `try_get` or
-the raw access to the list of components aren't available for this kind of
-types. Finally, the `sort` functionality accepts only callbacks that require to
-return entities rather than components:
+only the entities to which it's assigned are made available.<br/>
+There doesn't exist a way to _iterate_ empty types. Views and groups will never
+return instances of empty types (for example, during a call to `each`) and some
+functions such as `try_get` or the raw access to the list of components aren't
+available for them. Finally, the `sort` functionality accepts only callbacks
+that require to return entities rather than components:
 
 ```cpp
 registry.sort<empty_type>([](const entt::entity lhs, const entt::entity rhs) {
@@ -1673,18 +1693,14 @@ registry.sort<empty_type>([](const entt::entity lhs, const entt::entity rhs) {
 ```
 
 On the other hand, iterations are faster because only the entities to which the
-type is assigned are considered. Moreover, less memory is used, since there
-doesn't exist any instance of the component, no matter how many entities it is
-assigned to.
-
-For similar reasons, wherever a function type of a listener accepts a component,
-it cannot be caught by a non-const reference. Capture it by copy or by const
-reference instead.
+type is assigned are considered. Moreover, less memory is used, mainly because
+there doesn't exist any instance of the component, no matter how many entities
+it is assigned to.
 
 More in general, none of the features offered by the library is affected, but
 for the ones that require to return actual instances.<br/>
 This optimization can be disabled by defining the `ENTT_DISABLE_ETO` macro. In
-this case, the empty types will be treated like all other types, no matter what.
+this case, empty types will be treated like all other types, no matter what.
 
 # Multithreading
 
