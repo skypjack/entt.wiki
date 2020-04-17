@@ -412,8 +412,8 @@ from the documentation of the library that first introduced this tool,
 In `EnTT`, this means to iterating over a reduced set of entities and components
 with respect to what would otherwise be returned from a view or a group.<br/>
 On these words, however, the similarities with the proposal of `Entitas` also
-end. The rules of language and the design of the library obviously impose and
-allow different things.
+end. The rules of the language and the design of the library obviously impose
+and allow different things.
 
 An `observer` is initialized with an instance of a registry and a set of rules
 that describes what are the entities to intercept. As an example:
@@ -721,10 +721,14 @@ A general purpose cloning function could be defined as:
 ```cpp
 template<typename Type>
 void clone(const entt::registry &from, entt::registry &to) {
+    const auto *data = from.data<Type>();
+    const auto size = from.size<Type>();
+
     if constexpr(ENTT_IS_EMPTY(Type)) {
-        to.insert<Type>(from.data<Type>(), from.data<Type>() + from.size<Type>());
+        to.insert<Type>(data, data + size);
     } else {
-        to.insert<Type>(from.data<Type>(), from.data<Type>() + from.size<Type>(), from.raw<Type>());
+        const auto *raw = from.raw<Type>();
+        to.insert<Type>(data, data + size, raw, raw + size);
     }
 }
 ```
