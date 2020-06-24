@@ -12,14 +12,15 @@ the code present in `EnTT`, as explained in the README file.
 # Support
 
 If you want to support this project, you can
-[offer me](https://github.com/users/skypjack/sponsorship) an espresso.<br/>
-If you find that it's not enough, feel free to
-[help me](https://www.paypal.me/skypjack) the way you prefer.
+[offer me](https://www.paypal.me/skypjack) an espresso.<br/>
+If you find that it's not enough, **consider becoming a 
+[sponsor](https://github.com/users/skypjack/sponsorship)**.<br/>
+In both cases, you can help me make the difference.
 
 ## Hire me
 
 If you start using `EnTT` and need help, if you want a new feature and want me
 to give it the highest priority, if you have any other reason to contact me: do
 not hesitate.<br/>
-I'm available for hiring. Take a look at my
+**I'm available for hiring**. Take a look at my
 [profile](https://github.com/skypjack) and contact me by mail.
