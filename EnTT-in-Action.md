@@ -53,6 +53,11 @@ I hope this list can grow much more in the future:
   * [DungeonSlayer](https://github.com/alohaeee/DungeonSlayer): 2D game made
     from scratch in C++.
   * [3DGame](https://github.com/kwarkGorny/3DGame): 2.5D top-down space shooter.
+  * [Antkeeper](https://github.com/antkeeper/antkeeper-source): an ant colony
+    simulation [game](https://antkeeper.com/).
+  * [TiltedOnline](https://github.com/tiltedphoques/TiltedOnline) by
+    [Tilted Phoques](https://github.com/tiltedphoques): Skyrim and Fallout 4 mod
+    to play online.
 
 * Engines and the like:
   * [Fling Engine](https://github.com/flingengine/FlingEngine): a Vulkan game
@@ -81,9 +86,14 @@ I hope this list can grow much more in the future:
     CRYENGINE games.
   * [LM-Engine](https://github.com/Lawrencemm/LM-Engine): the Vim of game
     engines.
-  * [TiltedOnline](https://github.com/tiltedphoques/TiltedOnline) by
-    [Tilted Phoques](https://github.com/tiltedphoques): Skyrim Together, a mod
-    intended to sync the player and the world state accross multiple clients.
+  * [Edyn](https://github.com/xissburg/edyn): a real-time physics engine
+    organized as an ECS.
+  * [Silvanus](https://github.com/hobbyistmaker/silvanus): Silvanus Fusion 360
+    Box Generator.
+  * [MushMachine](https://github.com/MadeOfJelly/MushMachine): engine...
+    vrooooommm.
+  * [Lina Engine](https://github.com/inanevin/LinaEngine): an open-source,
+    modular, tiny and fast C++ game engine, aimed to develop 3D desktop games.
 
 * Articles, videos and blog posts:
   * [Some posts](https://skypjack.github.io/tags/#entt) on my personal
@@ -108,7 +118,8 @@ I hope this list can grow much more in the future:
     a crack at recreating Minecraft in one week using a custom C++ engine and
     Vulkan ([code included](https://github.com/vazgriz/VoxelGame)).
   * [Game Engine series](https://www.youtube.com/c/TheChernoProject/videos) by
-    [The Cherno](https://github.com/TheCherno):
+    [The Cherno](https://github.com/TheCherno) (not only about `EnTT` but also
+    on the use of an ECS in general):
     - [Intro to EnTT](https://www.youtube.com/watch?v=D4hz0wEB978).
     - [Entities and Components](https://www.youtube.com/watch?v=-B1iu4QJTUc).
     - [The ENTITY Class](https://www.youtube.com/watch?v=GfSzeAcsBb0).
@@ -118,6 +129,9 @@ I hope this list can grow much more in the future:
     - [Native Scripting (now with virtual functions!)](https://www.youtube.com/watch?v=1cHEcrIn8IQ).
     - [Scene Hierarchy Panel](https://www.youtube.com/watch?v=wziDnE8guvI).
     - [Properties Panel](https://www.youtube.com/watch?v=NBpB0qscF3E).
+    - [Camera Component UI](https://www.youtube.com/watch?v=RIMt_6agUiU).
+    - [Drawing Component UI](https://www.youtube.com/watch?v=u3yq8s3KuSE).
+    - [Transform Component UI](https://www.youtube.com/watch?v=8JqcXYbzPJc).
   * [Ability Creator](https://www.erichildebrand.net/blog/ability-creator-project-retrospect):
     project retrospect by [Eric Hildebrand](https://www.erichildebrand.net/).
 
