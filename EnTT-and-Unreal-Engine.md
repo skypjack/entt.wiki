@@ -7,7 +7,7 @@
 
 * [EnTT as a third party module](#entt-as-a-third-party-module)
 * [Include EnTT](#include-entt)
-* [Enable C++17](#enable-c++17)
+* [Enable Cpp17](#enable-cpp17)
 <!--
 @endcond TURN_OFF_DOXYGEN
 -->
@@ -73,7 +73,7 @@ to the file from `EnTT` to use it.<br/>
 Try to create a registry as `entt::registry registry;` to make sure everything
 compiles fine.
 
-## Enable C++17
+## Enable Cpp17
 
 As of writing (Unreal Engine v4.25), the default C++ standard of Unreal Engine
 is C++14.<br/>
