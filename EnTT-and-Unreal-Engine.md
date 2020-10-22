@@ -5,14 +5,14 @@
 -->
 # Table of Contents
 
-* [Enable C++17](#enable-c++17)
+* [Enable Cpp17](#enable-cpp17)
 * [EnTT as a third party module](#entt-as-a-third-party-module)
 * [Include EnTT](#include-entt)
 <!--
 @endcond TURN_OFF_DOXYGEN
 -->
 
-## Enable C++17
+## Enable Cpp17
 
 As of writing (Unreal Engine v4.25), the default C++ standard of Unreal Engine
 is C++14.<br/>
@@ -91,10 +91,9 @@ Finally, open the `<Game Name>.Build.cs` file and add `EnTT` as a dependency at
 the end of the list:
 
 ```cs
-PublicDependencyModuleNames.AddRange(new[]
-        {
-            "Core", "CoreUObject", "Engine", "InputCore", [...], "EnTT"
-        });
+PublicDependencyModuleNames.AddRange(new[] {
+    "Core", "CoreUObject", "Engine", "InputCore", [...], "EnTT"
+});
 ```
 
 Note that some IDEs might require a restart to start recognizing the new module
