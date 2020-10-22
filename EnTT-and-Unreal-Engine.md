@@ -5,9 +5,9 @@
 -->
 # Table of Contents
 
-* [Enable C++17](#enable-c++17)
 * [EnTT as a third party module](#entt-as-a-third-party-module)
 * [Include EnTT](#include-entt)
+* [Enable C++17](#enable-c++17)
 <!--
 @endcond TURN_OFF_DOXYGEN
 -->
