@@ -12,40 +12,6 @@
 @endcond TURN_OFF_DOXYGEN
 -->
 
-## Enable C++17
-
-As of writing (Unreal Engine v4.25), the default C++ standard of Unreal Engine
-is C++14.<br/>
-On the other hand, note that `EnTT` requires C++17 to compile. To enable it, in
-the main module of the project there should be a `<Game Name>.Build.cs` file,
-the constructor of which must contain the following lines:
-
-```cs
-PCHUsage = PCHUsageMode.NoSharedPCHs;
-PrivatePCHHeaderFile = "<PCH filename>.h";
-CppStandard = CppStandardVersion.Cpp17;
-```
-
-Replace `<PCH filename>.h` with the name of the already existing PCH header
-file, if any.<br/>
-In case the project doesn't already contain a file of this type, it's possible
-to create one with the following content:
-
-```cpp
-#pragma once
-#include "CoreMinimal.h"
-```
-
-Remember to remove any old `PCHUsage = <...>` line that was previously there. At
-this point, C++17 support should be in place.<br/>
-Try to compile the project to ensure it works as expected before following
-further steps.
-
-Note that updating a *project* to C++17 doesn't necessarily mean that the IDE in
-use will also start to recognize its syntax.<br/>
-If the plan is to use C++17 in the project too, check the specific instructions
-for the IDE in use.
-
 ## EnTT as a third party module
 
 Once this point is reached, the `Source` directory should look like this:
@@ -106,3 +72,38 @@ In any source file of the project, add `#include "entt.hpp"` or any other path
 to the file from `EnTT` to use it.<br/>
 Try to create a registry as `entt::registry registry;` to make sure everything
 compiles fine.
+
+## Enable C++17
+
+As of writing (Unreal Engine v4.25), the default C++ standard of Unreal Engine
+is C++14.<br/>
+On the other hand, note that `EnTT` requires C++17 to compile. To enable it, in
+the main module of the project there should be a `<Game Name>.Build.cs` file,
+the constructor of which must contain the following lines:
+
+```cs
+PCHUsage = PCHUsageMode.NoSharedPCHs;
+PrivatePCHHeaderFile = "<PCH filename>.h";
+CppStandard = CppStandardVersion.Cpp17;
+```
+
+Replace `<PCH filename>.h` with the name of the already existing PCH header
+file, if any.<br/>
+In case the project doesn't already contain a file of this type, it's possible
+to create one with the following content:
+
+```cpp
+#pragma once
+#include "CoreMinimal.h"
+```
+
+Remember to remove any old `PCHUsage = <...>` line that was previously there. At
+this point, C++17 support should be in place.<br/>
+Try to compile the project to ensure it works as expected before following
+further steps.
+
+Note that updating a *project* to C++17 doesn't necessarily mean that the IDE in
+use will also start to recognize its syntax.<br/>
+If the plan is to use C++17 in the project too, check the specific instructions
+for the IDE in use.
+
