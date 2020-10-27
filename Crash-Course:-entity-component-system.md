@@ -24,6 +24,7 @@
     * [Invoke](#invoke)
     * [Handle](#handle)
     * [Context variables](#context-variables)
+    * [Organizer](#organizer)
   * [Meet the runtime](#meet-the-runtime)
     * [Cloning a registry](#cloning-a-registry)
     * [Stamping an entity](#stamping-an-entity)
@@ -34,6 +35,7 @@
     * [One example to rule them all](#one-example-to-rule-them-all)
 * [Views and Groups](#views-and-groups)
   * [Views](#views)
+    * [View pack](#view-pack)
   * [Runtime views](#runtime-views)
   * [Groups](#groups)
     * [Full-owning groups](#full-owning-groups)
@@ -678,6 +680,11 @@ A handle is a thin wrapper around an entity and a registry. It provides the same
 functions that the registry offers for working with components, such as
 `emplace`, `get`, `patch`, `remove` and so on. The difference being that the
 entity is implicitly passed to the registry.<br/>
+It's default constructible as an invalid handle that contains a null registry
+and a null entity. When it contains a null registry, calling functions that
+delegate execution to the registry will cause an undefined behavior, so it's
+recommended to check the validity of the handle with implicit cast to `bool`
+when in doubt.<br/>
 A handle is also non-owning, meaning that it can be freely copied and moved
 around without affecting its entity (in fact, handles happen to be trivially
 copyable). An implication of this is that mutability becomes part of the
@@ -735,6 +742,140 @@ can be moved. The `set` member function either creates a new instance of the
 context variable or overwrites an already existing one if any. The `try_ctx`
 member function returns a pointer to the context variable if it exists,
 otherwise it returns a null pointer.
+
+### Organizer
+
+The `organizer` class template offers minimal support (but sufficient in many
+cases) for creating an execution graph from functions and their requirements on
+resources.<br/>
+The resulting tasks aren't executed in any case. This isn't the goal of this
+tool. Instead, they are returned to the user in the form of a graph that allows
+for safe execution.
+
+The functions are added in order of execution to the organizer. Free functions
+and member functions are supported as template parameters, however there is also
+the possibility to pass pointers to free functions or decayed lambdas as
+parameters to the `emplace` member function:
+
+```cpp
+entt::organizer organizer;
+
+// adds a free function to the organizer
+organizer.emplace<&free_function>();
+
+// adds a member function and an instance on which to invoke it to the organizer
+clazz instance;
+organizer.emplace<&clazz::member_function>(&instance);
+
+// adds a decayed lambda directly
+organizer.emplace(+[](const void *, entt::registry &) { /* ... */ });
+```
+
+As for free functions and member functions, these are the parameters that can be
+presented by their function types and that will be correctly handled:
+
+* A possibly constant reference to a registry. The one passed to the task when
+  it's run will also be passed to the function as-is.
+
+* An `entt::view` with any possible combination of types. It will be created
+  from the registry passed to the task and supplied directly to the function.
+
+* A possibly constant reference to any type `T`. It will be interpreted as
+  context variable, which will be created within the registry and passed to the
+  function.
+
+The function type for free functions and decayed lambdas passed as parameters to
+`emplace` is `void(const void *, entt::registry &)` instead. The registry is the
+same as provided to the task. The first parameter is an optional pointer to user
+defined data to provide upon registration:
+
+```cpp
+clazz instance;
+organizer.emplace(+[](const void *, entt::registry &) { /* ... */ }, &instance);
+```
+
+In all cases, it's also possible to associate a name with the task when creating
+it. For example:
+
+```cpp
+organizer.emplace<&free_function>("func");
+```
+
+When a function of any type is registered with the organizer, everything it
+accesses is considered a _resource_ (views are _unpacked_ and their types are
+treated as resources). The _constness_ of the type also dictates its access mode
+(RO/RW). In turn, this affects the resulting graph, since it influences the
+possibility of launching tasks in parallel.<br/>
+As for the registry, if a function doesn't explicitly request it or requires a
+constant reference to it, it's considered a read-only access. Otherwise, it's
+considered as read-write access. All functions will still have the registry
+among their resources.
+
+When registering a function, users can also require resources that aren't in the
+list of parameters of the function itself. These are declared as template
+parameters:
+
+```cpp
+organizer.emplace<&free_function, position, velocity>("func");
+```
+
+Similarly, users can override the access mode of a type again via template
+parameters:
+
+```cpp
+organizer.emplace<&free_function, const renderable>("func");
+```
+
+In this case, even if `renderable` appears among the parameters of the function
+as not constant, it will be treated as constant as regards the generation of the
+task graph.
+
+To generate the task graph, the organizer offers the `graph` member function:
+
+```cpp
+std::vector<entt::organizer::vertex> graph = organizer.graph();
+```
+
+The graph is returned in the form of an adjacency list. Each vertex offers the
+following features:
+
+* `ro_count` and `rw_count`: they return the number of resources accessed in
+  read-only or read-write mode.
+
+* `ro_dependency` and `rw_dependency`: useful for retrieving the type info
+  objects associated with the parameters of the underlying function.
+
+* `top_level`: indicates whether a node is a top level one, that is, it has no
+  entering edges.
+
+* `info`: returns the type info object associated with the underlying function.
+
+* `name`: returns the name associated with the given vertex if any, a null
+  pointer otherwise.
+
+* `callback`: a pointer to the function to execute and whose function type is
+  `void(const void *, entt::registry &)`.
+
+* `data`: optional data to provide to the callback.
+
+* `children`: the vertices reachable from the given node, in the form of indices
+  within the adjacency list.
+
+Since the creation of pools and resources within the registry isn't necessarily
+thread safe, each vertex also offers a `prepare` function which can be called to
+setup a registry for execution with the created graph:
+
+```cpp
+auto graph = organizer.graph();
+entt::registry registry;
+
+for(auto &&node: graph) {
+    node.prepare(registry);
+}
+```
+
+The actual scheduling of the tasks is the responsibility of the user, who can
+use the preferred tool.
 
 ## Meet the runtime
 
@@ -803,8 +944,8 @@ std::unordered_map<entt::id_type, clone_fn_type *> clone_functions;
 
 // ...
 
-clone_functions[entt::type_info<position>::id()] = &clone<position>;
-clone_functions[entt::type_info<velocity>::id()] = &clone<velocity>;
+clone_functions[entt::type_hash<position>::value()] = &clone<position>;
+clone_functions[entt::type_hash<velocity>::value()] = &clone<velocity>;
 ```
 
 Stamping a registry becomes straightforward with such a mapping then:
@@ -848,7 +989,7 @@ even though it requires users to set up their own stamping functions.
 The best bet here is probably to define a reflection system or a mapping between
 the type identifiers and their opaque functions for stamping. As an example:
 
-```
+```cpp
 template<typename Type>
 void stamp(const entt::registry &from, const entt::entity src, entt::registry &to, const entt::entity dst) {
     to.emplace_or_replace<Type>(dst, from.get<Type>(src));
@@ -865,8 +1006,8 @@ std::unordered_map<entt::id_type, stamp_fn_type *> stamp_functions;
 
 // ...
 
-stamp_functions[entt::type_info<position>::id()] = &stamp<position>;
-stamp_functions[entt::type_info<velocity>::id()] = &stamp<velocity>;
+stamp_functions[entt::type_hash<position>::value()] = &stamp<position>;
+stamp_functions[entt::type_hash<velocity>::value()] = &stamp<velocity>;
 ```
 
 Then _stamp_ entities across different registries as:
@@ -1166,8 +1307,8 @@ as a single component view. In fact, they walk through a packed array of
 components and return them one at a time.<br/>
 Single component views offer a bunch of functionalities to get the number of
 entities they are going to return and a raw access to the entity list as well as
-to the component list. It's also possible to ask a view if it contains a
-given entity.<br/>
+to the component list. It's also possible to ask a view if it contains a given
+entity.<br/>
 Refer to the inline documentation for all the details.
 
 Multi component views iterate entities that have at least all the given
@@ -1176,8 +1317,7 @@ entities available for each component and pick up a reference to the smallest
 set of candidates in order to speed up iterations.<br/>
 They offer fewer functionalities than single component views. In particular,
 a multi component view exposes utility functions to get the estimated number of
-entities it is going to return and to know whether it's empty or not. It's also
-possible to ask a view if it contains a given entity.<br/>
+entities it is going to return and to know if it contains a given entity.<br/>
 Refer to the inline documentation for all the details.
 
 There is no need to store views around for they are extremely cheap to
@@ -1204,22 +1344,25 @@ auto view = registry.view<position, velocity>(entt::exclude<renderable>);
 To iterate a view, either use it in a range-for loop:
 
 ```cpp
-auto view = registry.view<position, velocity>();
+auto view = registry.view<position, velocity, renderable>();
 
 for(auto entity: view) {
     // a component at a time ...
     auto &position = view.get<position>(entity);
     auto &velocity = view.get<velocity>(entity);
 
-    // ... or multiple components at once
+    // ... multiple components ...
     auto [pos, vel] = view.get<position, velocity>(entity);
+
+    // ... all components at once
+    auto [pos, vel, rend] = view.get(entity);
 
     // ...
 }
 ```
 
-Or rely on the `each` and `proxy` member functions to iterate both entities and
-components at once:
+Or rely on the `each` member functions to iterate both entities and components
+at once:
 
 ```cpp
 // through a callback
@@ -1228,7 +1371,7 @@ registry.view<position, velocity>().each([](auto entity, auto &pos, auto &vel) {
 });
 
 // using an input iterator
-for(auto &&[entity, pos, vel]: registry.view<position, velocity>().proxy()) {
+for(auto &&[entity, pos, vel]: registry.view<position, velocity>().each()) {
     // ...
 }
 ```
@@ -1247,19 +1390,81 @@ recommend referring to the official documentation for more details and I won't
 further investigate the topic here.
 
 As a side note, in the case of single component views, `get` accepts but doesn't
-strictly require a template parameter, since the type is implicitly defined:
+strictly require a template parameter, since the type is implicitly defined.
+However, when the type isn't specified, for consistency with the multi component
+view, the instance will be returned using a tuple:
 
 ```cpp
 auto view = registry.view<const renderable>();
 
 for(auto entity: view) {
-    const auto &renderable = view.get(entity);
+    auto [renderable] = view.get(entity);
     // ...
 }
 ```
 
 **Note**: prefer the `get` member function of a view instead of that of a
 registry during iterations to get the types iterated by the view itself.
+
+### View pack
+
+The view pack allows users to combine multiple views into a single _view-like_
+iterable object, while also giving them full control over which view should lead
+the iteration.<br/>
+This object returns all and only the entities present in all views. Its intended
+primary use is for custom storage and views, but it can also be very convenient
+in everyday use.
+
+The creation of a view pack tries to mimic C++20 ranges:
+
+```cpp
+auto view = registry.view<position>();
+auto other = registry.view<velocity>();
+
+auto pack = view | other;
+```
+
+The return type is a specialization of the class template `entt::view_pack`.
+This is nothing more than a _view-like_ iterable object that combines two or
+more views into a single instance.<br/>
+The first view used to create a pack will also be the same that will lead the
+iteration.
+
+A view pack offers functionalities similar to those of a multi component view,
+especially with regard to the possibilities of iteration. In particular, it only
+returns entities if iterated directly:
+
+```cpp
+for(auto entt: pack) {
+    // ...
+}
+```
+
+On the other hand, both the (optional) entity and the components are returned
+when the `each` member function is used, be it with callback or to get an
+extended iterable object:
+
+```cpp
+// with a callback
+pack.each([](const auto entt, auto &pos, auto &vel) { /* ... */ });
+
+// with an extended iterable object
+for(auto [entt, pos, vel]: pack.each()) {
+    // ...
+}
+```
+
+Furthermore, the constness of the types returned by a view pack is directly
+inherited by the views that compose it:
+
+```
+(registry.view<position>() | registry.view<const velocity>()).each([](auto &pos, const auto &vel) {
+    // ...
+});
+```
+
+Read also the dedicated section to know how a view pack is involved in the
+creation and use of custom storage and pools.
 
 ## Runtime views
 
@@ -1281,17 +1486,10 @@ thrown away. The reasons for this go far beyond the scope of this document.<br/>
 To iterate a runtime view, either use it in a range-for loop:
 
 ```cpp
-entt::id_type types[] = { entt::type_info<position>::id(), entt::type_info<velocity>::id() };
+entt::id_type types[] = { entt::type_hash<position>::value(), entt::type_hash<velocity>::value() };
 auto view = registry.runtime_view(std::cbegin(types), std::cend(types));
 
 for(auto entity: view) {
-    // a component at a time ...
-    auto &position = registry.get<position>(entity);
-    auto &velocity = registry.get<velocity>(entity);
-
-    // ... or multiple components at once
-    auto [pos, vel] = registry.get<position, velocity>(entity);
-
     // ...
 }
 ```
@@ -1299,7 +1497,7 @@ for(auto entity: view) {
 Or rely on the `each` member function to iterate entities:
 
 ```cpp
-entt::id_type types[] = { entt::type_info<position>::id(), entt::type_info<velocity>::id() };
+entt::id_type types[] = { entt::type_hash<position>::value(), entt::type_hash<velocity>::value() };
 
 registry.runtime_view(std::cbegin(types), std::cend(types)).each([](auto entity) {
     // ...
@@ -1310,8 +1508,8 @@ Performance are exactly the same in both cases.<br/>
 Filtering entities by components is also supported for this kind of views:
 
 ```cpp
-entt::id_type components[] = { entt::type_info<position>::id() };
-entt::id_type filter[] = { entt::type_info<velocity>::id() };
+entt::id_type components[] = { entt::type_hash<position>::value() };
+entt::id_type filter[] = { entt::type_hash<velocity>::value() };
 auto view = registry.runtime_view(std::cbegin(components), std::cend(components), std::cbegin(filter), std::cend(filter));
 ```
 
@@ -1365,22 +1563,25 @@ iterators whenever `begin` or `end` are invoked.
 To iterate groups, either use them in a range-for loop:
 
 ```cpp
-auto group = registry.group<position>(entt::get<velocity>);
+auto group = registry.group<position>(entt::get<velocity, renderable>);
 
 for(auto entity: group) {
     // a component at a time ...
     auto &position = group.get<position>(entity);
     auto &velocity = group.get<velocity>(entity);
 
-    // ... or multiple components at once
+    // ... multiple components ...
     auto [pos, vel] = group.get<position, velocity>(entity);
+
+    // ... all components at once
+    auto [pos, vel, rend] = group.get(entity);
 
     // ...
 }
 ```
 
-Or rely on the `each` and `proxy` member functions to iterate both entities and
-components at once:
+Or rely on the `each` member functions to iterate both entities and components
+at once:
 
 ```cpp
 // through a callback
@@ -1389,7 +1590,7 @@ registry.group<position>(entt::get<velocity>).each([](auto entity, auto &pos, au
 });
 
 // using an input iterator
-for(auto &&[entity, pos, vel]: registry.group<position>(entt::get<velocity>).proxy()) {
+for(auto &&[entity, pos, vel]: registry.group<position>(entt::get<velocity>).each()) {
     // ...
 }
 ```
@@ -1806,6 +2007,14 @@ are completely responsible for synchronization whether required. On the other
 hand, they could get away with it without having to resort to particular
 expedients.
 
+Finally, `EnTT` can be configured via a few compile-time definitions to make
+some of its parts implicitly thread-safe, roughly speaking only the ones that
+really make sense and can't be turned around.<br/>
+In particular, when multiple instances of objects referencing the type index
+generator (such as the `registry` class) are used in different threads, then it
+might be useful to define `ENTT_USE_ATOMIC`.<br/>
+See the relevant documentation for more information.
+
 ## Iterators
 
 A special mention is needed for the iterators returned by views and groups. Most
@@ -1832,12 +2041,12 @@ knows what artifacts that are difficult to maintain over time.
 
 Unfortunately, because of the limitations of the current revision of the
 standard, the parallel `std::for_each` accepts only forward iterators. This
-means that the iterators provided by the library cannot return proxy objects as
-references and **must** return actual reference types instead.<br/>
+means that the default iterators provided by the library cannot return proxy
+objects as references and **must** return actual reference types instead.<br/>
 This may change in the future and the iterators will almost certainly return
-both the entities and a list of references to their components sooner or later.
-Multi-pass guarantee won't break in any case and the performance should even
-benefit from it further.
+both the entities and a list of references to their components by default sooner
+or later. Multi-pass guarantee won't break in any case and the performance
+should even benefit from it further.
 
 # Beyond this document
 
