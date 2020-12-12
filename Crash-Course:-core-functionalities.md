@@ -19,7 +19,7 @@
   * [Type traits](#type-traits)
     * [Size of](#size-of)
     * [Is applicable](#is-applicable)
-    * [Constness as][#constness-as]
+    * [Constness as](#constness-as)
     * [Member class type](#member-class-type)
     * [Integral constant](#integral-constant)
     * [Tag](#tag)
@@ -137,9 +137,14 @@ There is also a _user defined literal_ dedicated to hashed strings to make them
 more user-friendly:
 
 ```cpp
+using namespace entt::literals;
 constexpr auto str = "text"_hs;
 ```
 
+To use it, remember that all user defined literals in `EnTT` are enclosed in the
+`entt::literals` namespace. Therefore, the entire namespace or selectively the
+literal of interest must be explicitly included before each use, a bit like
+`std::literals`.<br/>
 Finally, in case users need to create hashed strings at runtime, this class also
 offers the necessary functionalities:
 
@@ -152,6 +157,10 @@ entt::hashed_string str{orig.c_str()};
 // ... or compute only the unique identifier
 const auto hash = entt::hashed_string::value(orig.c_str());
 ```
+
+This possibility shouldn't be exploited in tight loops, since the computation
+takes place at runtime and no longer at compile-time and could therefore impact
+performance to some degrees.
 
 ## Wide characters
 
@@ -400,14 +409,15 @@ Moreover, users are also provided with `std::apply`, a tool for combining
 invocable elements and tuples of arguments.
 
 It would therefore be a good idea to have a variant of `std::is_invocable` that
-also accepts its arguments in the form of a tuple, to complete the offer:
+also accepts its arguments in the form of a tuple-like type, so as to complete
+the offer:
 
 ```cpp
 constexpr bool result = entt::is_applicable<Func, std::tuple<a_type, another_type>>;
 ```
 
 This trait is built on top of `std::is_invocable` and does nothing but unpack a
-tuple and simplify the code at the call site.
+tuple-like type and simplify the code at the call site.
 
 ### Constness as
 
