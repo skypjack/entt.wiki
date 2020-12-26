@@ -202,22 +202,13 @@ integrate it with the meta type system without having to duplicate the code.
 The API is very similar to that of the `any` type. The class `meta_any` _wraps_
 many of the feature to infer a meta node, before forwarding some or all of the
 arguments to the underlying storage.<br/>
-Among the few relevant differences, instances of `meta_any` are comparable,
-while those of `any` are not:
-
-```cpp
-entt::meta_any any{42};
-entt::meta_any other{'c'};
-
-const bool equal = (any == other);
-```
-
-Also, `meta_any` adds support for containers and pointer-like types (see the
-following sections for more details).<br/>
+Among the few relevant differences, `meta_any` adds support for containers and
+pointer-like types (see the following sections for more details), while `any`
+does not.<br/>
 Similar to `any`, this class can also be used to create _aliases_ for unmanaged
-objects either upon construction using `std::ref` or from an existing instance
-by means of the `as_ref` function. However, unlike `any`,` meta_any` treats an
-empty instance and one initialized with `void` differently:
+objects either upon construction using `std::ref` and `std::cref` or from an
+existing instance by means of the `as_ref` function. However, unlike `any`,
+`meta_any` treats an empty instance and one initialized with `void` differently:
 
 ```cpp
 entt::meta_any empty{};
@@ -228,9 +219,10 @@ While `any` treats both objects as empty, `meta_any` treats objects initialized
 with `void` as if they were _valid_ ones. This allows to differentiate between
 failed function calls and function calls that are successful but return
 nothing.<br/>
-Finally, the member functions `try_cast`, `cast` and `convert` are used to know
-if the underlying object has a given type as a base or if it can be converted
-implicitly to it. There is in fact no `any_cast` equivalent for `meta_any`.
+Finally, the member functions `try_cast`, `cast` and `allow_cast` are used to
+cast the underlying object to a given type (either a reference or a value type)
+or to _convert_ a `meta_any` in such a way that a cast becomes viable for the
+resulting object. There is in fact no `any_cast` equivalent for `meta_any`.
 
 ## Enjoy the runtime
 
@@ -619,7 +611,7 @@ the `is_meta_pointer_like` class. `EnTT` already exports the specializations for
 some common classes. In particular:
 
 * All types of raw pointers.
-* `std::uniqe_ptr` and `std::shared_ptr`.
+* `std::unique_ptr` and `std::shared_ptr`.
 
 It's important to include the header file `pointer.hpp` to make these
 specializations available to the compiler when needed.<br/>
@@ -643,12 +635,41 @@ if(any.type().is_pointer_like()) {
 }
 ```
 
-It goes without saying that it's not necessary to perform a double check.
-Instead, it's sufficient to query the meta type or verify that the returned
-object is valid. For example, invalid instances are returned when the wrapped
-object hasn't a pointer-like type.<br/>
+Of course, it's not necessary to perform a double check. Instead, it's enough to
+query the meta type or verify that the returned object is valid. For example,
+invalid instances are returned when the wrapped object isn't a pointer-like
+type.<br/>
 Note that dereferencing a pointer-like object returns an instance of `meta_any`
 which refers to the pointed object and allows users to modify it directly.
+
+In general, _dereferencing_ a pointer-like type boils down to a `*ptr`. However,
+`EnTT` also supports classes that don't offer an `operator*`. In particular:
+
+* It's possible to exploit a solution based on ADL lookup by offering a function
+  (also a template one) named `dereference_meta_pointer_like`:
+
+  ```cpp
+  template<typename Type>
+  Type & dereference_meta_pointer_like(const custom_pointer_type<Type> &ptr) {
+      return ptr.deref();
+  }
+  ```
+
+* When not in control of the type's namespace, it's possible to inject into the
+  `entt` namespace a specialization of `adl_meta_pointer_like` class template to
+  bypass the adl lookup as a whole:
+
+  ```cpp
+  template<typename Type>
+  struct entt::adl_meta_pointer_like<custom_pointer_type<Type>> {
+      static decltype(auto) dereference(const custom_pointer_type<Type> &ptr) {
+          return ptr.deref();
+      }
+  };
+  ```
+
+In all other cases, that is, when dereferencing a pointer works as expected and
+regardless of the pointed type, no user intervention is required.
 
 ## Policies: the more, the less
 
@@ -684,13 +705,14 @@ There are a few alternatives available at the moment:
   entt::meta<my_type>().func<&my_type::member_function, entt::as_void_t>("member"_hs);
   ```
 
-* The _as-ref_ policy, associated with the type `entt::as_ref_t`.<br/>
-  It allows to build wrappers that act as references to unmanaged objects.
-  Modifying the object contained in the wrapper for which the _reference_ was
-  requested will make it possible to directly modify the instance used to
+* The _as-ref_ and _as-cref_ policies, associated with the types
+  `entt::as_ref_t` and `entt::as_cref_t`.<br/>
+  They allow to build wrappers that act as references to unmanaged objects.
+  Accessing the object contained in the wrapper for which the _reference_ was
+  requested will make it possible to directly access the instance used to
   initialize the wrapper itself.<br/>
-  This policy works with constructors (for example, when objects are taken from
-  an external container rather than created on demand), data members and
+  These policies work with constructors (for example, when objects are taken
+  from an external container rather than created on demand), data members and
   functions in general (as long as their return types are lvalue references).
 
   As an example of use:
