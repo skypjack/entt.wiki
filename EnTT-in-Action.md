@@ -22,7 +22,7 @@ I hope this list can grow much more in the future:
     lets users bring Minecraft into the real world.
   * Apparently [Diablo II: Resurrected](https://diablo2.blizzard.com/) by
     [Blizzard](https://www.blizzard.com/): monsters, heroes, items, spells, all
-    resurrected. Thanks unknown insider. :heart:
+    resurrected. Thanks unknown insider.
   * [Apparently](https://www.youtube.com/watch?v=P8xvOA3ikrQ&t=1105s)
     [Call of Duty: Vanguard](https://www.callofduty.com/vanguard) by
     [Sledgehammer Games](https://www.sledgehammergames.com/): I can neither
