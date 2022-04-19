@@ -7,7 +7,7 @@
 
 * [Introduction](#introduction)
 * [Definitions](#definitions)
-  * [ENTT_NOEXCEPTION](#entt_noexcept)
+  * [ENTT_NOEXCEPTION](#entt_noexception)
   * [ENTT_USE_ATOMIC](#entt_use_atomic)
   * [ENTT_ID_TYPE](#entt_id_type)
   * [ENTT_SPARSE_PAGE](#entt_sparse_page)
@@ -42,7 +42,7 @@ will remain stable over time unlike the options below.
 
 This parameter can be used to switch off exception handling in `EnTT`.<br/>
 To do this, simply define the variable without assigning any value to it. This
-is roughly equivalent to setting the compiler flag `-ff-noexceptions`.
+is roughly equivalent to setting the compiler flag `-fno-exceptions`.
 
 ## ENTT_USE_ATOMIC
 
