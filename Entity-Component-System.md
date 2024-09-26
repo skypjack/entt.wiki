@@ -1,8 +1,5 @@
 # Crash Course: entity-component system
 
-<!--
-@cond TURN_OFF_DOXYGEN
--->
 # Table of Contents
 
 * [Introduction](#introduction)
@@ -65,9 +62,6 @@
   * [Iterators](#iterators)
   * [Const registry](#const-registry)
 * [Beyond this document](#beyond-this-document)
-<!--
-@endcond TURN_OFF_DOXYGEN
--->
 
 # Introduction
 
@@ -382,19 +376,17 @@ In all cases, the function type of a listener is equivalent to the following:
 void(entt::registry &, entt::entity);
 ```
 
-In all cases, listeners are provided with the registry that triggered the
-notification and the involved entity.
+All listeners are provided with the registry that triggered the notification and
+the involved entity. Note also that:
 
-Note also that:
-
-* Listeners for the construction signals are invoked **after** components have
-  been assigned to entities.
+* Listeners for construction signals are invoked **after** components have been
+  created.
 
 * Listeners designed to observe changes are invoked **after** components have
   been updated.
 
-* Listeners for the destruction signals are invoked **before** components have
-  been removed from entities.
+* Listeners for destruction signals are invoked **before** components have been
+  destroyed.
 
 There are also some limitations on what a listener can and cannot do:
 
@@ -441,7 +433,11 @@ registry.patch<entt::entity>(entity);
 ```
 
 Destroying an entity and then updating the version of an identifier **does not**
-give rise to these types of signals under any circumstances instead.
+give rise to these types of signals under any circumstances instead.<br/>
+Finally, note that listeners that _observe_ the destruction of an entity are
+invoked **after** all components have been removed, not **before**. This is
+because the entity would be invalidated before deleting its elements otherwise,
+making it difficult for the user to write component listeners.
 
 ### Listeners disconnection
 
@@ -692,14 +688,15 @@ to create tombstones.
 
 ### To entity
 
-This function accepts a registry and an instance of a component and returns the
-entity associated with the latter:
+This function accepts a storage and an instance of a component of the storage
+type, then it returns the entity associated with the latter:
 
 ```cpp
-const auto entity = entt::to_entity(registry, position);
+const auto entity = entt::to_entity(registry.storage<position>(), instance);
 ```
 
-A null entity is returned in case the component doesn't belong to the registry.
+Where `instance` is a component of type `position`. A null entity is returned in
+case the instance doesn't belong to the registry.
 
 ### Dependencies
 
@@ -919,7 +916,7 @@ accessible by both type and _name_ for convenience. The _name_ isn't really a
 name though. In fact, it's a numeric id of type `id_type` used as a key for the
 variable. Any value is accepted, even runtime ones.<br/>
 The context is returned via the `ctx` functions and offers a minimal set of
-feature including the following:
+features including the following:
 
 ```cpp
 // creates a new context variable by type and returns it
@@ -947,9 +944,9 @@ registry.ctx().erase<my_type>();
 registry.ctx().erase<my_type>("my_variable"_hs);
 ```
 
-Context variable must be both default constructible and movable. If the supplied
-type doesn't match that of the variable when using a _name_, the operation
-fails.<br/>
+A context variable must be both default constructible and movable. If the
+supplied type doesn't match that of the variable when using a _name_, the
+operation fails.<br/>
 For all users who want to use the context but don't want to create elements, the
 `contains` and `find` functions are also available:
 
@@ -1320,16 +1317,6 @@ fact, entities are subject to different rules with respect to components
   marked as _ready for reuse_. To iterate all the entities it's necessary to
   iterate the underlying sparse set instead.
 
-Moreover, the entity storage offers a couple of additional utilities such as:
-
-* The `in_use` function which is used to know how many entities are still
-  _in use_. When combined with `size`, it also makes it possible to know how
-  many entities are available for recycling.
-
-* The `pack` function which is used to make a given set of entities contiguous.
-  This is particularly useful to pass valid lists of entities via iterators
-  (with access usually optimized within the library).
-
 This kind of storage is designed to be used where any other storage is fine and
 can therefore be combined with views, groups and so on.
 
@@ -1486,11 +1473,11 @@ the mixins. The latter can then make use of any information, which is set via
 `bind`:
 
 ```cpp
-base.bind(entt::forward_as_any(registry));
+base.bind(registry);
 ```
 
-The `bind` function accepts an `entt::any` object, that is a _typed type-erased_
-value.<br/>
+The `bind` function accepts any element by reference or by value and forwards it
+to derived classes.<br/>
 This is how a registry _passes_ itself to all pools that support signals and
 also why a storage keeps sending events without requiring the registry to be
 passed to it every time.
